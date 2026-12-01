@@ -11,7 +11,11 @@ PyroWatch-Core pairs a 60fps HTML5 Canvas GIS projection engine with physical fi
 
 ## Preview
 
-![PyroWatch-Core Neovim TUI and GIS Wildfire Telemetry Preview](assets/screenshot.png)
+![PyroWatch-Core Demo](docs/assets/demo.gif)
+
+| Desktop (1440×900) | Mobile (390×844) |
+| :---: | :---: |
+| ![Desktop](docs/assets/desktop.png) | ![Mobile](docs/assets/mobile.png) |
 
 ## Why I Made This
 
