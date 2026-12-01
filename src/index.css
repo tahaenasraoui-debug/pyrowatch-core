@@ -34,6 +34,11 @@
     outline-offset: 2px;
   }
 
+  input::placeholder {
+    opacity: 0.9;
+    color: inherit;
+  }
+
   /* Sleek custom scrollbars for Neovim splits */
   ::-webkit-scrollbar {
     width: 5px;

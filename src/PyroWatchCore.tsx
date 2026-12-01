@@ -279,11 +279,12 @@ function usePlumeSimulation(
 const NvimSplitBox: React.FC<{
   title: string;
   rightBadge?: string;
+  onRightBadgeClick?: () => void;
   theme: NvimThemePalette;
   accentColor?: string;
   className?: string;
   children: React.ReactNode;
-}> = ({ title, rightBadge, theme, accentColor, className = '', children }) => {
+}> = ({ title, rightBadge, onRightBadgeClick, theme, accentColor, className = '', children }) => {
   const cleanTitle = title.replace(/^╭─\s*/, '').replace(/\s*──╮$/, '').trim();
   const borderCol = accentColor ? `${accentColor}40` : theme.border;
   return (
@@ -310,18 +311,32 @@ const NvimSplitBox: React.FC<{
           />
           <span className="font-semibold tracking-tight truncate">{cleanTitle}</span>
         </div>
-        {rightBadge && (
-          <span
-            className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono shrink-0 border"
-            style={{
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              color: accentColor || theme.subtext
-            }}
-          >
-            {rightBadge}
-          </span>
-        )}
+        {rightBadge &&
+          (onRightBadgeClick ? (
+            <button
+              type="button"
+              onClick={onRightBadgeClick}
+              className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono shrink-0 border transition hover:opacity-90"
+              style={{
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                color: accentColor || theme.subtext
+              }}
+            >
+              {rightBadge}
+            </button>
+          ) : (
+            <span
+              className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono shrink-0 border"
+              style={{
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                color: accentColor || theme.subtext
+              }}
+            >
+              {rightBadge}
+            </span>
+          ))}
       </div>
       <div className="flex-1 min-h-0 flex flex-col">{children}</div>
     </div>
@@ -614,17 +629,19 @@ const GaussianPlumeChart: React.FC<{
                   strokeWidth="1.2"
                 />
               )}
-              <text
-                x={x}
-                y={chartH - 4}
-                textAnchor="middle"
-                fill={isSel ? theme.fg : theme.comment}
-                fontSize="8"
-                fontFamily="monospace"
-                fontWeight={isSel ? 'bold' : 'normal'}
-              >
-                {pt.distanceKm}k
-              </text>
+              {(pt.distanceKm !== 5 || isSel) && (
+                <text
+                  x={x}
+                  y={chartH - 4}
+                  textAnchor="middle"
+                  fill={isSel ? theme.fg : theme.comment}
+                  fontSize="8"
+                  fontFamily="monospace"
+                  fontWeight={isSel ? 'bold' : 'normal'}
+                >
+                  {pt.distanceKm}k
+                </text>
+              )}
             </g>
           );
         })}
@@ -1738,14 +1755,20 @@ export default function App() {
     }
   };
 
-  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.18 : 0.85;
-    setCamera((prev) => ({
-      ...prev,
-      zoom: Math.max(0.85, Math.min(16.0, Number((prev.zoom * zoomFactor).toFixed(2))))
-    }));
-  };
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.18 : 0.85;
+      setCamera((prev) => ({
+        ...prev,
+        zoom: Math.max(0.85, Math.min(16.0, Number((prev.zoom * zoomFactor).toFixed(2))))
+      }));
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [activeBuffer]);
 
   const loadSampleFirmsCsv = () => {
     const sample = [
@@ -1791,58 +1814,62 @@ export default function App() {
           1. TOP NEOVIM BUFFERLINE.NVIM & COLORSCHEME SWITCHER BAR
          ==================================================================== */}
       <header
-        className="h-9 shrink-0 border-b px-2.5 flex items-center justify-between gap-3 select-none"
+        className="min-h-9 py-1 lg:py-0 lg:h-9 shrink-0 border-b px-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 select-none"
         style={{
           backgroundColor: theme.mantle,
           borderColor: theme.border
         }}
       >
-        {/* Left: Brand & Bufferline Tabs */}
-        <div className="flex items-center h-full gap-1 min-w-0 flex-1 overflow-x-auto">
-          <div className="flex items-center gap-1.5 pr-2 mr-1 border-r shrink-0" style={{ borderColor: theme.border }}>
-            <span className="font-bold tracking-wider text-xs" style={{ color: theme.yellow }}>
-              PYROWATCH
-            </span>
-            <span className="text-[9px] px-1 py-0.5 rounded-[2px] font-bold" style={{ backgroundColor: theme.surface, color: theme.cyan }}>
-              CORE
-            </span>
-          </div>
+        {/* Left Brand */}
+        <div className="flex items-center gap-1.5 pr-2 border-r shrink-0" style={{ borderColor: theme.border }}>
+          <span className="font-bold tracking-wider text-xs" style={{ color: theme.yellow }}>
+            PYROWATCH
+          </span>
+          <span className="text-[9px] px-1 py-0.5 rounded-[2px] font-bold" style={{ backgroundColor: theme.surface, color: theme.cyan }}>
+            CORE
+          </span>
+        </div>
 
+        {/* Bufferline Tabs (wraps cleanly onto its own row below lg breakpoint) */}
+        <div
+          className="order-3 lg:order-none w-full lg:w-auto lg:flex-1 min-w-0 flex items-center lg:h-full gap-0.5 overflow-x-auto border-t lg:border-t-0 pt-1 lg:pt-0"
+          style={{ borderColor: theme.border }}
+        >
           {[
             {
               id: 'VIEWPORT_GIS' as ActiveBufferTab,
               num: 1,
               name: 'viewport.gis',
               mod: '[+]',
-              icon: <Compass className="w-3.5 h-3.5" style={{ color: theme.cyan }} />
+              icon: <Compass className="w-3.5 h-3.5 shrink-0" style={{ color: theme.cyan }} />
             },
             {
               id: 'FIRMS_TABLE_CSV' as ActiveBufferTab,
               num: 2,
               name: 'firms_nrt.csv',
               mod: `[${simulatedIncidents.length}]`,
-              icon: <Table className="w-3.5 h-3.5" style={{ color: theme.green }} />
+              icon: <Table className="w-3.5 h-3.5 shrink-0" style={{ color: theme.green }} />
             },
             {
               id: 'ROTHERMEL_CORE_RS' as ActiveBufferTab,
               num: 3,
               name: 'rothermel_plume.rs',
               mod: '[RO]',
-              icon: <Code2 className="w-3.5 h-3.5" style={{ color: theme.orange }} />
+              icon: <Code2 className="w-3.5 h-3.5 shrink-0" style={{ color: theme.orange }} />
             },
             {
               id: 'FIREFINDER_TUI' as ActiveBufferTab,
               num: 4,
               name: 'firefinder.rs',
               mod: '[OSBORNE]',
-              icon: <Radio className="w-3.5 h-3.5" style={{ color: theme.magenta }} />
+              icon: <Radio className="w-3.5 h-3.5 shrink-0" style={{ color: theme.magenta }} />
             },
             {
               id: 'HELP_DOCS' as ActiveBufferTab,
               num: 5,
               name: 'help_docs.txt',
               mod: '[HELP]',
-              icon: <HelpCircle className="w-3.5 h-3.5" style={{ color: theme.yellow }} />
+              icon: <HelpCircle className="w-3.5 h-3.5 shrink-0" style={{ color: theme.yellow }} />
             }
           ].map((buf) => {
             const isAct = activeBuffer === buf.id;
@@ -1854,7 +1881,7 @@ export default function App() {
                   lookoutSound.playSquelch();
                   setVimStatusMsg(`:buffer ${buf.num} (${buf.name})`);
                 }}
-                className="h-full px-2.5 flex items-center gap-1.5 transition text-[11px] font-mono border-b-2"
+                className="h-7 lg:h-full px-2 flex items-center gap-1 transition text-[11px] font-mono border-b-2 shrink-0 whitespace-nowrap"
                 style={{
                   backgroundColor: isAct ? theme.bg : 'transparent',
                   borderColor: isAct ? theme.blue : 'transparent',
@@ -1864,7 +1891,7 @@ export default function App() {
                 <span style={{ color: isAct ? theme.blue : theme.comment }}>{buf.num}:</span>
                 {buf.icon}
                 <span className={isAct ? 'font-semibold' : ''}>{buf.name}</span>
-                <span className="text-[10px]" style={{ color: isAct ? theme.yellow : theme.comment }}>
+                <span className="hidden 2xl:inline text-[10px]" style={{ color: isAct ? theme.yellow : theme.comment }}>
                   {buf.mod}
                 </span>
               </button>
@@ -1873,7 +1900,7 @@ export default function App() {
         </div>
 
         {/* Center: Compact Colorscheme Dropdown Cycle */}
-        <div className="hidden lg:flex items-center">
+        <div className="flex items-center shrink-0">
           <button
             onClick={() => {
               const keys = Object.keys(NVIM_THEMES) as NvimThemeId[];
@@ -1881,22 +1908,23 @@ export default function App() {
               setThemeId(keys[nextIdx]);
               setVimStatusMsg(`:colorscheme ${keys[nextIdx]}`);
             }}
-            className="px-2.5 py-1 rounded-[2px] border text-[11px] transition flex items-center gap-2 hover:opacity-90 font-mono"
+            className="px-2 py-1 rounded-[2px] border text-[11px] transition flex items-center gap-1.5 hover:opacity-90 font-mono whitespace-nowrap"
             style={{
               backgroundColor: theme.surface,
               borderColor: theme.border,
               color: theme.fg
             }}
-            title="Click to cycle colorscheme (:colorscheme <name>)"
+            title={`Colorscheme: ${NVIM_THEMES[themeId].label} (${NVIM_THEMES[themeId].shortName})`}
           >
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: NVIM_THEMES[themeId].orange }}
             />
-            <span className="font-medium">{NVIM_THEMES[themeId].label}</span>
-            <span className="text-[10px]" style={{ color: theme.comment }}>
-              ({NVIM_THEMES[themeId].shortName}) ▾
+            <span className="hidden sm:inline font-medium">{NVIM_THEMES[themeId].label}</span>
+            <span className="hidden 2xl:inline text-[10px]" style={{ color: theme.comment }}>
+              ({NVIM_THEMES[themeId].shortName})
             </span>
+            <span className="text-[10px]" style={{ color: theme.comment }}>▾</span>
           </button>
         </div>
 
@@ -1998,15 +2026,15 @@ export default function App() {
           2. SUB-HEADER TELEMETRY REGISTER STRIP (GLOBAL KPIS & THEATER SELECTOR)
          ==================================================================== */}
       <div
-        className="h-8 shrink-0 border-b px-3 flex items-center justify-between gap-4 text-[11px] overflow-x-auto font-mono select-none"
+        className="min-h-8 py-1 xl:py-0 shrink-0 border-b px-3 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono select-none"
         style={{
           backgroundColor: theme.mantle,
           borderColor: theme.border
         }}
       >
-        <div className="flex items-center gap-5 shrink-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex items-center gap-1.5">
-            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Anomalies:</span>
+            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Fires:</span>
             <span style={{ color: theme.yellow }} className="font-bold tabular-nums">
               {globalKpis.activeCount}
               <span style={{ color: theme.comment }} className="font-normal">/{incidents.length}</span>
@@ -2016,7 +2044,7 @@ export default function App() {
           <span style={{ color: theme.border }}>│</span>
 
           <div className="flex items-center gap-1.5">
-            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Radiative FRP:</span>
+            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">FRP:</span>
             <span style={{ color: theme.orange }} className="font-bold tabular-nums">
               {globalKpis.totalFrpGw.toFixed(2)} <span className="font-normal text-[10px]" style={{ color: theme.subtext }}>GW</span>
             </span>
@@ -2025,11 +2053,11 @@ export default function App() {
           <span style={{ color: theme.border }}>│</span>
 
           <div className="flex items-center gap-1.5">
-            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Burn Area:</span>
+            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Burn:</span>
             <span style={{ color: theme.red }} className="font-bold tabular-nums">
               {Math.round(globalKpis.totalBurnedHa).toLocaleString()} <span className="font-normal text-[10px]" style={{ color: theme.subtext }}>ha</span>
             </span>
-            <span className="text-[10px]" style={{ color: theme.comment }}>
+            <span className="text-[10px] hidden sm:inline" style={{ color: theme.comment }}>
               (+{simHourOffset.toFixed(1)}h)
             </span>
           </div>
@@ -2037,16 +2065,16 @@ export default function App() {
           <span style={{ color: theme.border }} className="hidden lg:inline">│</span>
 
           <div className="hidden lg:flex items-center gap-1.5">
-            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Hull Clusters:</span>
+            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Clusters:</span>
             <span style={{ color: theme.green }} className="font-bold tabular-nums">
               {thermalClusters.length}
             </span>
           </div>
 
-          <span style={{ color: theme.border }} className="hidden xl:inline">│</span>
+          <span style={{ color: theme.border }} className="hidden 2xl:inline">│</span>
 
-          <div className="hidden xl:flex items-center gap-1.5">
-            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Peak Pop Exposure:</span>
+          <div className="hidden 2xl:flex items-center gap-1.5">
+            <span style={{ color: theme.comment }} className="uppercase text-[10px] tracking-wider font-semibold">Peak Pop:</span>
             <span style={{ color: theme.red }} className="font-bold tabular-nums">
               {globalKpis.highestRiskIncident
                 ? `${(globalKpis.highestRiskIncident.incident.population_at_risk / 1000).toFixed(1)}k`
@@ -2056,9 +2084,9 @@ export default function App() {
         </div>
 
         {/* Theater Quick-Jump Segmented Control */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span style={{ color: theme.comment }} className="text-[10px] uppercase tracking-wider">Theater:</span>
-          <div className="flex items-center rounded-[2px] border p-0.5" style={{ backgroundColor: theme.crust, borderColor: theme.border }}>
+          <div className="flex flex-wrap items-center rounded-[2px] border p-0.5" style={{ backgroundColor: theme.crust, borderColor: theme.border }}>
             {THEATER_BUTTONS.map(({ id, label }) => {
               const active = activeTheater === id;
               return (
@@ -2183,59 +2211,59 @@ export default function App() {
                   onMouseDown={handleCanvasMouseDown}
                   onMouseMove={handleCanvasMouseMove}
                   onMouseUp={handleCanvasMouseUp}
-                  onWheel={handleCanvasWheel}
                   className="block w-full h-full"
                 />
 
-                {/* Bottom-Left Floating Coordinate & Keybind Legend */}
-                <div
-                  className="absolute bottom-2.5 left-2.5 pointer-events-none px-2.5 py-1 rounded-sm border text-[10px] flex items-center gap-2.5 shadow-md"
-                  style={{
-                    backgroundColor: `${theme.crust}e6`,
-                    borderColor: theme.border
-                  }}
-                >
-                  <span style={{ color: theme.cyan }}>
-                    WGS84 ({cursorCoords ? cursorCoords.lat.toFixed(2) : camera.centerLat.toFixed(2)}°,{' '}
-                    {cursorCoords ? cursorCoords.lon.toFixed(2) : camera.centerLon.toFixed(2)}°)
-                  </span>
-                  <span style={{ color: theme.comment }}>|</span>
-                  <span style={{ color: theme.yellow }}>drag: pan · scroll: zoom</span>
-                  <span style={{ color: theme.comment }}>|</span>
-                  <span style={{ color: theme.orange }}>j/k: cycle fires</span>
-                  <span style={{ color: theme.comment }}>|</span>
-                  <span style={{ color: theme.magenta }}>/: telescope</span>
-                </div>
+                {/* Bottom Floating HUD Row (Coordinate Hint + Map Legend, never overlaps) */}
+                <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+                  <div
+                    className="px-2 py-1 rounded-sm border text-[10px] flex items-center gap-2 shadow-md"
+                    style={{
+                      backgroundColor: `${theme.crust}e6`,
+                      borderColor: theme.border
+                    }}
+                  >
+                    <span style={{ color: theme.cyan }}>
+                      WGS84 ({cursorCoords ? cursorCoords.lat.toFixed(2) : camera.centerLat.toFixed(2)}°,{' '}
+                      {cursorCoords ? cursorCoords.lon.toFixed(2) : camera.centerLon.toFixed(2)}°)
+                    </span>
+                    <span className="hidden md:inline" style={{ color: theme.comment }}>|</span>
+                    <span className="hidden md:inline" style={{ color: theme.yellow }}>drag: pan · scroll: zoom</span>
+                    <span className="hidden xl:inline" style={{ color: theme.comment }}>|</span>
+                    <span className="hidden xl:inline" style={{ color: theme.orange }}>j/k: cycle</span>
+                    <span className="hidden xl:inline" style={{ color: theme.comment }}>|</span>
+                    <span className="hidden xl:inline" style={{ color: theme.magenta }}>/: telescope</span>
+                  </div>
 
-                {/* Bottom-Right Map Legend */}
-                <div
-                  className="absolute bottom-2.5 right-2.5 pointer-events-none hidden sm:flex items-center gap-3 px-2.5 py-1 rounded-sm border text-[10px] shadow-md"
-                  style={{
-                    backgroundColor: `${theme.crust}e6`,
-                    borderColor: theme.border
-                  }}
-                >
-                  <span className="flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-full inline-block"
-                      style={{ backgroundColor: theme.red }}
-                    />
-                    <span style={{ color: theme.subtext }}>&gt;400MW Extreme</span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-full inline-block"
-                      style={{ backgroundColor: theme.orange }}
-                    />
-                    <span style={{ color: theme.subtext }}>250-400MW High</span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span
-                      className="w-2 h-2 rounded-full inline-block"
-                      style={{ backgroundColor: theme.yellow }}
-                    />
-                    <span style={{ color: theme.subtext }}>&lt;250MW Mod</span>
-                  </span>
+                  <div
+                    className="hidden sm:flex items-center gap-2.5 px-2 py-1 rounded-sm border text-[10px] shadow-md"
+                    style={{
+                      backgroundColor: `${theme.crust}e6`,
+                      borderColor: theme.border
+                    }}
+                  >
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-2 h-2 rounded-full inline-block"
+                        style={{ backgroundColor: theme.red }}
+                      />
+                      <span style={{ color: theme.subtext }}>&gt;400MW Extreme</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-2 h-2 rounded-full inline-block"
+                        style={{ backgroundColor: theme.orange }}
+                      />
+                      <span style={{ color: theme.subtext }}>250-400MW High</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-2 h-2 rounded-full inline-block"
+                        style={{ backgroundColor: theme.yellow }}
+                      />
+                      <span style={{ color: theme.subtext }}>&lt;250MW Mod</span>
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -2347,23 +2375,13 @@ export default function App() {
                   ? `[split] buffer://osborne_firefinder_lookout.rs [${primaryTower.name} ◈ ${secondaryTower.name}]`
                   : `[split] buffer://doc/pyrowatch_reference.txt [HELP]`
               }
-              rightBadge=":q to close split"
+              rightBadge=":q close_split"
+              onRightBadgeClick={() => setActiveBuffer('VIEWPORT_GIS')}
               theme={theme}
               accentColor={theme.magenta}
-              className="h-64 shrink-0"
+              className="h-72 lg:h-80 shrink-0"
             >
               <div className="flex-1 overflow-auto relative" style={{ backgroundColor: theme.bg }}>
-                <button
-                  onClick={() => setActiveBuffer('VIEWPORT_GIS')}
-                  className="sticky top-2 float-right mr-3 px-2 py-0.5 rounded-sm border text-[10px] z-10"
-                  style={{
-                    backgroundColor: theme.crust,
-                    borderColor: theme.border,
-                    color: theme.red
-                  }}
-                >
-                  :q close_split
-                </button>
 
                 {activeBuffer === 'FIRMS_TABLE_CSV' && (
                   <div className="p-2.5 text-xs">
@@ -3091,12 +3109,12 @@ export default function App() {
                   className="p-3 rounded-[2px] border space-y-2.5 font-mono"
                   style={{ backgroundColor: theme.bg, borderColor: theme.border }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span style={{ color: theme.red }} className="font-bold flex items-center gap-1.5 text-xs">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Tactical Suppression Dispatch</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span style={{ color: theme.red }} className="font-bold flex items-center gap-1.5 text-xs truncate">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Tactical Suppression</span>
                     </span>
-                    <span className="text-[10px] font-bold tabular-nums" style={{ color: theme.green }}>
+                    <span className="text-[10px] font-bold tabular-nums shrink-0" style={{ color: theme.green }}>
                       Containment: {selectedSim.rothermel.effectiveContainmentPct}%
                     </span>
                   </div>
@@ -3392,7 +3410,7 @@ export default function App() {
               placeholder={vimStatusMsg}
               className="w-full bg-transparent focus:outline-none font-mono text-[11px]"
               style={{
-                color: isCommandFocused ? theme.fg : theme.comment
+                color: isCommandFocused ? theme.fg : theme.subtext
               }}
             />
           </div>
