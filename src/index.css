@@ -14,7 +14,29 @@
     margin: 0;
     padding: 0;
     user-select: none;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      overflow: hidden;
+    }
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #7aa2f7;
+    outline-offset: 2px;
+  }
+
+  input::placeholder {
+    opacity: 0.9;
+    color: inherit;
   }
 
   /* Sleek custom scrollbars for Neovim splits */
@@ -29,9 +51,6 @@
     background: rgba(128, 128, 128, 0.25);
     border-radius: 2px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(128, 128, 128, 0.45);
-  }
 
   /* Range sliders */
   input[type="range"] {
@@ -40,7 +59,6 @@
     height: 4px;
     border-radius: 2px;
     background: rgba(128, 128, 128, 0.2);
-    outline: none;
   }
   input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -50,9 +68,26 @@
     border-radius: 2px;
     background: currentColor;
     cursor: pointer;
-    transition: transform 0.1s;
+    transition: transform 0.1s ease;
   }
-  input[type="range"]::-webkit-slider-thumb:hover {
-    transform: scale(1.2);
+
+  @media (hover: hover) and (pointer: fine) {
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(128, 128, 128, 0.45);
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
