@@ -1172,15 +1172,21 @@ export default function App() {
 
   // Canvas 60FPS Animation Loop (Adapts dynamically to active Neovim theme palette)
   useEffect(() => {
-    let animationFrameId: number;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let animationFrameId = 0;
     let pulsePhase = 0;
 
     const renderGISCanvas = () => {
-      pulsePhase = (pulsePhase + 0.025) % (Math.PI * 2);
+      pulsePhase = prefersReducedMotion ? 0 : (pulsePhase + 0.025) % (Math.PI * 2);
       const canvas = canvasRef.current;
       const container = containerRef.current;
       if (!canvas || !container) {
-        animationFrameId = requestAnimationFrame(renderGISCanvas);
+        if (!prefersReducedMotion) {
+          animationFrameId = requestAnimationFrame(renderGISCanvas);
+        }
         return;
       }
 
@@ -1620,7 +1626,9 @@ export default function App() {
       }
 
       ctx.restore();
-      animationFrameId = requestAnimationFrame(renderGISCanvas);
+      if (!prefersReducedMotion) {
+        animationFrameId = requestAnimationFrame(renderGISCanvas);
+      }
     };
 
     animationFrameId = requestAnimationFrame(renderGISCanvas);
@@ -1773,7 +1781,7 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen overflow-hidden flex flex-col font-mono select-none"
+      className="min-h-dvh lg:h-dvh w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden flex flex-col font-mono select-none"
       style={{
         backgroundColor: theme.crust,
         color: theme.fg
@@ -1790,7 +1798,7 @@ export default function App() {
         }}
       >
         {/* Left: Brand & Bufferline Tabs */}
-        <div className="flex items-center h-full gap-1 overflow-x-auto">
+        <div className="flex items-center h-full gap-1 min-w-0 flex-1 overflow-x-auto">
           <div className="flex items-center gap-1.5 pr-2 mr-1 border-r shrink-0" style={{ borderColor: theme.border }}>
             <span className="font-bold tracking-wider text-xs" style={{ color: theme.yellow }}>
               PYROWATCH
@@ -2075,7 +2083,7 @@ export default function App() {
 {/* ====================================================================
           3. MAIN TILED NEOVIM WORKSPACE (3 FLOATING BORDERED SPLITS)
          ==================================================================== */}
-      <div className="flex-1 flex gap-1.5 p-1.5 min-h-0 overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row gap-1.5 p-1.5 min-h-0 lg:overflow-hidden">
         {/* ------------------------------------------------------------------
             SPLIT [2]: CENTER WORKSPACE (INTERACTIVE GIS MAP + OPTIONAL :SPLIT BUFFER)
            ------------------------------------------------------------------ */}
@@ -2087,11 +2095,11 @@ export default function App() {
             }
             theme={theme}
             accentColor={isSimPlaying ? theme.red : theme.blue}
-            className="flex-1 min-h-[280px]"
+            className="flex-1 min-h-[340px] lg:min-h-[280px]"
           >
             <div className="flex-1 flex flex-col relative overflow-hidden min-h-0">
               {/* Top Floating Map Controls */}
-              <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none z-10 font-mono">
+              <div className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none z-10 font-mono">
                 <div className="flex items-center gap-1.5 pointer-events-auto">
                   <div
                     className="px-2.5 py-1 rounded-[2px] border text-[10px] flex items-center gap-2 backdrop-blur-md"
@@ -2233,7 +2241,7 @@ export default function App() {
 
               {/* Bottom Temporal Scrubber & Dispersion Simulation Bar */}
               <div
-                className="h-11 shrink-0 border-t px-3 flex items-center justify-between gap-4 text-[11px]"
+                className="min-h-11 py-1.5 lg:py-0 shrink-0 border-t px-3 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4 text-[11px]"
                 style={{
                   backgroundColor: theme.crust,
                   borderColor: theme.border
@@ -2600,7 +2608,7 @@ export default function App() {
                         style={{ backgroundColor: theme.mantle, borderColor: theme.border }}
                       >
                         <div style={{ color: theme.cyan }} className="font-bold text-[11px]">
-                          SIGHTING TELEMETRY (TOWER A ➜ TARGET)
+                          SIGHTING TELEMETRY (TOWER A -&gt; TARGET)
                         </div>
 
                         <div className="space-y-1">
@@ -2890,7 +2898,7 @@ export default function App() {
             title="[3] inspect://rothermel_plume.rs"
             rightBadge={selectedSim ? selectedSim.incident.incident_id : 'NONE'}
             theme={theme}
-            className="w-96 shrink-0"
+            className="w-full lg:w-96 shrink-0"
           >
             {selectedSim ? (
               <div className="flex-1 overflow-y-auto p-3 space-y-3 text-[11px]">
@@ -3284,7 +3292,7 @@ export default function App() {
       <footer className="shrink-0 z-30 select-none">
         {/* Lualine Statusbar */}
         <div
-          className="h-6 flex items-center justify-between text-[11px] border-t"
+          className="h-6 flex items-center justify-between text-[11px] border-t overflow-x-auto whitespace-nowrap"
           style={{
             backgroundColor: theme.mantle,
             borderColor: theme.border
@@ -3316,8 +3324,8 @@ export default function App() {
               className="px-3 h-full flex items-center gap-2"
               style={{ color: theme.subtext }}
             >
-              <span>{theme.id}</span>
-              <span style={{ color: theme.comment }}>|</span>
+              <span className="hidden sm:inline">{theme.id}</span>
+              <span className="hidden sm:inline" style={{ color: theme.comment }}>|</span>
               <span style={{ color: theme.orange }}>
                 FRP Σ={globalKpis.totalFrpGw.toFixed(2)}GW
               </span>
@@ -3488,7 +3496,7 @@ export default function App() {
                     >
                       <div className="flex items-center gap-2 truncate">
                         <span style={{ color: isHi ? theme.magenta : theme.comment }}>
-                          {isHi ? '❯' : ' '}
+                          {isHi ? '>' : ' '}
                         </span>
                         <span style={{ color: theme.cyan }} className="font-bold">
                           {sim.incident.incident_id}
