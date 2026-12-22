@@ -1,64 +1,22 @@
 import type { LookoutTower } from './types';
 
-export const HISTORIC_LOOKOUT_TOWERS: LookoutTower[] = [
+/**
+ * Lookouts around the Dixie Fire. Positions are from firelookout.org (Mount Harkness: National
+ * Register listing), each checked against the elevation tiles to within 100 m of a summit.
+ */
+export const LOOKOUTS: LookoutTower[] = [
   {
-    id: 'TWR-TAMALPAIS',
-    name: 'East Peak Fire Lookout',
-    region: 'Mount Tamalpais, Marin CA',
-    latitude: 37.9235,
-    longitude: -122.5965,
-    elevationFt: 2571,
-    established: 1934,
-    status: 'ACTIVE_STAFFED'
+    id: 'harkness',
+    name: 'Mount Harkness',
+    latitude: 40.43111,
+    longitude: -121.30167,
+    elevationFt: 8046,
+    // First satellite heat within 1.2 km. The National Park Service confirmed the loss on 6 August.
+    burned: '2021-08-05'
   },
-  {
-    id: 'TWR-BUCK-ROCK',
-    name: 'Buck Rock Lookout',
-    region: 'Sequoia National Forest, CA',
-    latitude: 36.7328,
-    longitude: -118.8617,
-    elevationFt: 8502,
-    established: 1923,
-    status: 'ACTIVE_STAFFED'
-  },
-  {
-    id: 'TWR-BLACK-MTN',
-    name: 'Black Mountain Lookout',
-    region: 'San Diego County, CA',
-    latitude: 33.155,
-    longitude: -116.821,
-    elevationFt: 4048,
-    established: 1926,
-    status: 'ACTIVE_STAFFED'
-  },
-  {
-    id: 'TWR-DEVILS-HEAD',
-    name: 'Devils Head Lookout',
-    region: 'Pike National Forest, Colorado',
-    latitude: 39.2589,
-    longitude: -105.1011,
-    elevationFt: 9748,
-    established: 1912,
-    status: 'HISTORIC_PRESERVED'
-  },
-  {
-    id: 'TWR-SIERRA-BUTTES',
-    name: 'Sierra Buttes Lookout',
-    region: 'Tahoe National Forest, CA',
-    latitude: 39.5936,
-    longitude: -120.6403,
-    elevationFt: 8591,
-    established: 1915,
-    status: 'HISTORIC_PRESERVED'
-  },
-  {
-    id: 'TWR-PIC-DU-MIDI',
-    name: 'Pic du Midi de Bigorre',
-    region: 'Hautes-Pyrénées, France',
-    latitude: 42.9369,
-    longitude: 0.1411,
-    elevationFt: 9439,
-    established: 1882,
-    status: 'AUTOMATED_OPTICAL'
-  }
+  { id: 'dyer', name: 'Dyer Mountain', latitude: 40.23905, longitude: -121.03275, elevationFt: 7474 },
+  { id: 'hough', name: 'Mount Hough', latitude: 40.04432, longitude: -120.88643, elevationFt: 7232 },
+  { id: 'red-rock', name: 'Red Rock', latitude: 40.29693, longitude: -120.70958, elevationFt: 7620 },
+  { id: 'dixie-mountain', name: 'Dixie Mountain', latitude: 39.93882, longitude: -120.28536, elevationFt: 8327 },
+  { id: 'sierra-buttes', name: 'Sierra Buttes', latitude: 39.59355, longitude: -120.64693, elevationFt: 8591 }
 ];
