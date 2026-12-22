@@ -1,15 +1,17 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/national-park';
+@import '@fontsource-variable/public-sans';
 
 @theme {
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --color-paper: #f4eedd;
-  --color-land: #e6dfc6;
-  --color-sea: #cfdcd6;
-  --color-ink: #2b2a24;
-  --color-faded: #6a6552;
-  --color-rule: #c9bf9f;
-  --color-forest: #35573f;
-  --color-fire: #c8401a;
+  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
+  --font-sign: 'National Park Variable', 'Public Sans Variable', sans-serif;
+  --color-paper: #f6f1e1;
+  --color-ink: #26261f;
+  --color-faded: #625c48;
+  --color-rule: #cfc4a2;
+  --color-forest: #27492f;
+  --color-fire: #c5330b;
+  --color-scar: #6b5243;
 }
 
 @layer base {
@@ -17,8 +19,15 @@
     margin: 0;
     background: var(--color-paper);
     color: var(--color-ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sign);
+    font-weight: 700;
+    text-wrap: balance;
   }
   button {
     cursor: pointer;
@@ -29,5 +38,17 @@
   }
   input[type='range'] {
     accent-color: var(--color-forest);
+  }
+}
+
+@layer components {
+  .sheet {
+    background: var(--color-paper);
+    border-color: var(--color-rule);
+    @media (width >= 48rem) {
+      border-width: 1px;
+      border-radius: 3px;
+      box-shadow: 0 1px 2px rgb(38 38 31 / 0.18), 0 6px 20px rgb(38 38 31 / 0.14);
+    }
   }
 }

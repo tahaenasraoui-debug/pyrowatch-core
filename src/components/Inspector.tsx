@@ -7,11 +7,19 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const compass = (deg: number) => COMPASS[Math.round(deg / 45) % 8];
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
 
+const longDate = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+/** Counted from the discovery date in local time, 13 July 2021. */
+const dayNumber = (r: Replay, i: number) => {
+  const start = Date.parse(new Date(Date.parse(r.discoveredUtc) - 7 * 3600_000).toISOString().slice(0, 10));
+  return Math.round((Date.parse(r.days[i].date) - start) / 86_400_000) + 1;
+};
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 py-1">
       <dt className="text-faded">{label}</dt>
-      <dd className="text-right">{children}</dd>
+      <dd className="text-right font-medium">{children}</dd>
     </div>
   );
 }
@@ -53,21 +61,26 @@ interface Props {
   onHours: (h: number) => void;
   overrides: Overrides;
   onOverrides: (o: Overrides) => void;
+  dayIndex: number;
+  modelOpen: boolean;
+  onModelOpen: (open: boolean) => void;
 }
 
-export function Inspector({ fire, replay, estimate: e, hours, onHours, overrides, onOverrides }: Props) {
+export function Inspector(props: Props) {
+  const { fire, replay, estimate: e, hours, onHours, overrides, onOverrides } = props;
   const changed = Object.keys(overrides).length > 0;
   return (
-    <div className="space-y-5 p-4 text-sm">
+    <div className="space-y-4 p-4 text-sm">
       <header>
-        <h2 className="text-lg font-bold">{fire.name}</h2>
-        <p className="text-faded">
-          {[fire.county && `${fire.county} County`, fire.state].filter(Boolean).join(', ')}
+        <h2 className="text-2xl leading-tight">{replay ? longDate(replay.days[props.dayIndex].date) : fire.name}</h2>
+        <p className="mt-1 text-faded">
+          {replay
+            ? `Day ${dayNumber(replay, props.dayIndex)} of the ${replay.name}`
+            : [fire.county && `${fire.county} County`, fire.state].filter(Boolean).join(', ')}
         </p>
       </header>
 
       <section>
-        <h3 className="font-bold">Observed</h3>
         <dl>
           {replay ? (
             <Row label="Final size">{whole(replay.finalAcres)} acres</Row>
@@ -111,8 +124,12 @@ export function Inspector({ fire, replay, estimate: e, hours, onHours, overrides
         </dl>
       </section>
 
-      <section>
-        <h3 className="font-bold">Model estimate</h3>
+      <details
+        className="border-t border-rule pt-3"
+        open={props.modelOpen}
+        onToggle={(ev) => props.onModelOpen(ev.currentTarget.open)}
+      >
+        <summary className="cursor-pointer font-semibold text-forest">Model estimate</summary>
         {e ? (
           <>
             <dl>
@@ -142,8 +159,9 @@ export function Inspector({ fire, replay, estimate: e, hours, onHours, overrides
                 onChange={(ev) => onHours(Number(ev.target.value))}
               />
             </label>
-            <details open={changed || undefined}>
-              <summary className="cursor-pointer py-1 text-forest underline">What if…</summary>
+            <fieldset className="mt-2 border-t border-rule pt-2">
+              <legend className="sr-only">What if conditions were different</legend>
+              <p className="font-semibold">What if…</p>
               <Slider label="Wind" unit=" m/s" max={30} value={e.windMps} onChange={(windMps) => onOverrides({ ...overrides, windMps })} />
               <Slider label="Fuel moisture" unit="%" max={40} value={e.moisturePct} onChange={(moisturePct) => onOverrides({ ...overrides, moisturePct })} />
               <Slider label="Slope" unit="°" max={45} value={e.slopeDeg} onChange={(slopeDeg) => onOverrides({ ...overrides, slopeDeg })} />
@@ -152,7 +170,7 @@ export function Inspector({ fire, replay, estimate: e, hours, onHours, overrides
                   Back to real conditions
                 </button>
               )}
-            </details>
+            </fieldset>
             <p className="mt-2 text-xs text-faded">
               {replay
                 ? 'Expect this to read far too low on big days. It covers fire on the ground only, and the largest Dixie runs burned through the treetops.'
@@ -164,7 +182,7 @@ export function Inspector({ fire, replay, estimate: e, hours, onHours, overrides
             No estimate: fuel, slope or weather is missing here, or the ground does not burn.
           </p>
         )}
-      </section>
+      </details>
     </div>
   );
 }

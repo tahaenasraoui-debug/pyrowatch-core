@@ -1,4 +1,4 @@
-import type { Fire, LiveData, Replay } from './types';
+import type { Basemap, Fire, LiveData, Replay } from './types';
 
 /** Written every 3 hours by .github/workflows/refresh-data.yml. */
 const LIVE_URL =
@@ -37,6 +37,10 @@ export async function loadLive(): Promise<LiveData> {
 
 export async function loadReplay(): Promise<Replay> {
   return (await getJson(bundled('dixie.json'))) as Replay;
+}
+
+export async function loadBasemap(): Promise<Basemap> {
+  return (await getJson(bundled('basemap.json'))) as Basemap;
 }
 
 /** One day of the replay, in the same shape as a live fire. */
