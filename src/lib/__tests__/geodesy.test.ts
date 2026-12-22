@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeAzimuthBearing,
-  computeConvexHull,
   computeTriangulation,
   destinationCoordinate,
   formatBearingDms,
@@ -123,20 +122,5 @@ describe('Hemisphere Formatting & Cross-Bearing Triangulation (N/S/E/W)', () => 
 
     expect(computeTriangulation(t1, 45, t1, 135)).toBeNull();
     expect(computeTriangulation(t1, 270, t2, 90)).toBeNull();
-  });
-
-  it('computes convex hull excluding interior points', () => {
-    const hull = computeConvexHull([
-      { lat: 0, lon: 0 },
-      { lat: 0, lon: 10 },
-      { lat: 10, lon: 10 },
-      { lat: 10, lon: 0 },
-      { lat: 5, lon: 5 },
-      { lat: 3, lon: 7 }
-    ]);
-
-    expect(hull).toHaveLength(4);
-    expect(hull).not.toContainEqual({ lat: 5, lon: 5 });
-    expect(hull).not.toContainEqual({ lat: 3, lon: 7 });
   });
 });

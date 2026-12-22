@@ -1,4 +1,4 @@
-import type { IncidentPhysicsSimulation, TriangulationSolution } from './types';
+import type { TriangulationSolution } from './types';
 
 const EARTH_RADIUS_KM = 6371.0;
 
@@ -233,68 +233,4 @@ export function computeTriangulation(
     errorRadiusKm: Math.max(0.4, Number((distA * 0.015 + distB * 0.015).toFixed(2))),
     elevationEstFt: Math.round((t1.elevationFt + t2.elevationFt) / 2)
   };
-}
-
-/**
- * Spatial convex hull using Andrew's Monotone Chain algorithm.
- */
-export function computeConvexHull(
-  points: Array<{ lat: number; lon: number }>
-): Array<{ lat: number; lon: number }> {
-  if (points.length <= 2) return points;
-
-  const sorted = [...points].sort((a, b) =>
-    a.lon === b.lon ? a.lat - b.lat : a.lon - b.lon
-  );
-
-  const cross = (
-    o: { lat: number; lon: number },
-    a: { lat: number; lon: number },
-    b: { lat: number; lon: number }
-  ) => (a.lon - o.lon) * (b.lat - o.lat) - (a.lat - o.lat) * (b.lon - o.lon);
-
-  const lower: Array<{ lat: number; lon: number }> = [];
-  for (const p of sorted) {
-    while (
-      lower.length >= 2 &&
-      cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0
-    ) {
-      lower.pop();
-    }
-    lower.push(p);
-  }
-
-  const upper: Array<{ lat: number; lon: number }> = [];
-  for (let i = sorted.length - 1; i >= 0; i--) {
-    const p = sorted[i];
-    while (
-      upper.length >= 2 &&
-      cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0
-    ) {
-      upper.pop();
-    }
-    upper.push(p);
-  }
-
-  upper.pop();
-  lower.pop();
-  return lower.concat(upper);
-}
-
-/**
- * Pads a cluster's points outward slightly so 2-point or 3-point thermal fronts
- * form a clean, visible tactical buffered polygon on the GIS canvas.
- */
-export function buildBufferedClusterPolygon(
-  incidents: IncidentPhysicsSimulation[],
-  bufferKm: number = 6.5
-): Array<{ lat: number; lon: number }> {
-  const rawSamples: Array<{ lat: number; lon: number }> = [];
-  for (const sim of incidents) {
-    const { latitude, longitude } = sim.incident;
-    for (let angle = 0; angle < 360; angle += 45) {
-      rawSamples.push(destinationCoordinate(latitude, longitude, angle, bufferKm));
-    }
-  }
-  return computeConvexHull(rawSamples);
 }
