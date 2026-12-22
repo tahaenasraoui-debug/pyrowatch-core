@@ -18,7 +18,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-auto max-h-[80dvh] w-[min(56rem,94vw)] overflow-auto border border-ink bg-paper p-0 text-ink backdrop:bg-ink/40"
+      className="m-auto max-h-[80dvh] w-[min(56rem,94vw)] overflow-auto rounded-sm border border-rule bg-paper p-0 text-ink backdrop:bg-ink/40"
     >
       <div className="p-4 text-sm">
         <div className="mb-3 flex items-center justify-between">

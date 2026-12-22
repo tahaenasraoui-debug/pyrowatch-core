@@ -2,19 +2,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, FireList, ImportDialog } from './components/Dialogs';
 import { Firefinder } from './components/Firefinder';
 import { Inspector } from './components/Inspector';
-import { MapCanvas, type Camera } from './components/MapCanvas';
+import { MapCanvas } from './components/MapCanvas';
+import { Timeline } from './components/Timeline';
 import { HISTORIC_LOOKOUT_TOWERS } from './lib/constants';
-import { ageLabel, loadLive, loadReplay, replayFire } from './lib/data';
+import { ageLabel, loadBasemap, loadLive, loadReplay, replayFire } from './lib/data';
 import { firesToCsv, firesToGeoJson } from './lib/exchange';
 import { estimate } from './lib/fireModel';
 import { computeAzimuthBearing, computeTriangulation } from './lib/geodesy';
-import type { Fire, HeatCell, LiveData, Overrides, Replay } from './lib/types';
+import { fit, scaleBar, type Camera } from './lib/projection';
+import type { Basemap, Fire, HeatCell, LiveData, Overrides, Replay } from './lib/types';
 
 type Mode = 'replay' | 'live';
 type Open = 'list' | 'import' | 'help' | null;
 
-const DIXIE_VIEW: Camera = { lat: 40.25, lon: -121.1, zoom: 9 };
-const US_VIEW: Camera = { lat: 39, lon: -98, zoom: 4 };
+const VIEWS = {
+  replay: { west: -121.72, east: -120.18, south: 39.8, north: 40.82 },
+  live: { west: -125, east: -67, south: 24.5, north: 49.5 }
+};
+/** Shows the whole area in the part of the map that no panel covers. */
+const viewOf = (mode: Mode): Camera => {
+  const { innerWidth: w, innerHeight: h } = window;
+  return w >= 768
+    ? fit(VIEWS[mode], w, h, { left: 24, right: 336, top: 84, bottom: 150 })
+    : fit(VIEWS[mode], w, h * 0.45, { left: 8, right: 8, top: 8, bottom: 8 });
+};
 const DAY_MS = 450;
 const NO_FIRES: Fire[] = [];
 const NO_CELLS: HeatCell[] = [];
@@ -41,6 +52,7 @@ function save(name: string, type: string, content: string) {
 export default function App() {
   const [mode, setMode] = useState<Mode>('replay');
   const [replay, setReplay] = useState<Replay | null>(null);
+  const [basemap, setBasemap] = useState<Basemap | null>(null);
   const [live, setLive] = useState<LiveData | null>(null);
   const [failed, setFailed] = useState<Record<Mode, boolean>>({ replay: false, live: false });
   const [imported, setImported] = useState<HeatCell[]>([]);
@@ -50,13 +62,15 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hours, setHours] = useState(6);
   const [overrides, setOverrides] = useState<Overrides>({});
-  const [camera, setCamera] = useState<Camera>(DIXIE_VIEW);
+  const [camera, setCamera] = useState<Camera>(() => viewOf('replay'));
 
   const [open, setOpen] = useState<Open>(null);
+  const [modelOpen, setModelOpen] = useState(false);
   const [finder, setFinder] = useState(false);
   const [towerIds, setTowerIds] = useState<[string, string]>(['TWR-SIERRA-BUTTES', 'TWR-TAMALPAIS']);
   const [aim, setAim] = useState<number | null>(null);
   const [command, setCommand] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
   const [message, setMessage] = useState('');
   const commandRef = useRef<HTMLInputElement>(null);
 
@@ -69,6 +83,7 @@ export default function App() {
       },
       () => setFailed((f) => ({ ...f, replay: true }))
     );
+    loadBasemap().then(setBasemap, () => console.warn('Coastlines could not be loaded.'));
     loadLive().then(setLive, () => setFailed((f) => ({ ...f, live: true })));
   }, []);
 
@@ -106,7 +121,7 @@ export default function App() {
     setMode(next);
     setPlaying(false);
     setOverrides({});
-    setCamera(next === 'live' ? US_VIEW : DIXIE_VIEW);
+    setCamera(viewOf(next));
   }, []);
   const togglePlay = useCallback(() => {
     if (mode !== 'replay') return;
@@ -163,123 +178,114 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, mode, fires, selected, lastDay, goTo, togglePlay]);
 
-  const day = replay?.days[dayIndex];
+  const scale = scaleBar(camera, 110);
   const modeButton = (m: Mode, label: string) => (
     <button
       aria-pressed={mode === m}
       onClick={() => switchMode(m)}
-      className={`px-3 py-1.5 ${mode === m ? 'bg-forest text-paper' : 'text-forest'}`}
+      className={`rounded-sm px-3 py-1.5 font-semibold ${mode === m ? 'bg-forest text-paper' : 'text-forest hover:bg-rule/40'}`}
     >
       {label}
     </button>
   );
 
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule px-4 py-2 text-sm">
-        <h1 className="text-base font-bold">PyroWatch</h1>
-        <div className="flex border border-forest">
+    <div className="flex h-dvh flex-col md:block">
+      <div className="relative min-h-0 flex-1 md:absolute md:inset-0">
+        <MapCanvas
+          camera={camera}
+          onCamera={setCamera}
+          basemap={basemap}
+          fires={fires}
+          selected={selected}
+          onSelect={select}
+          estimate={modelOpen && !finder ? model : null}
+          hours={hours}
+          cells={cells}
+          replay={mode === 'replay' ? replay : null}
+          dayIndex={dayIndex}
+          sightlines={
+            finder ? towers.map((t, i) => ({ lat: t.latitude, lon: t.longitude, bearing: bearings[i] })) : []
+          }
+        />
+        {failed[mode] && (
+          <p role="alert" className="sheet absolute inset-x-4 top-4 border-fire p-3 text-sm md:top-24 md:right-auto md:w-96">
+            {mode === 'live' ? 'Live fire data' : 'The Dixie Fire replay'} could not be loaded. Check your
+            connection and reload.
+          </p>
+        )}
+      </div>
+
+      <header className="sheet order-first flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2 text-sm md:absolute md:top-4 md:left-4">
+        <h1 className="text-xl">PyroWatch</h1>
+        <div className="flex gap-1">
           {modeButton('replay', 'Dixie Fire, 2021')}
           {modeButton('live', 'Live now')}
         </div>
-        {mode === 'live' && live && (
-          <p className="text-faded">
-            {live.fires.length} open US wildfires. Updated {ageLabel(live.generatedUtc)}.
-          </p>
-        )}
-        <nav className="ml-auto flex gap-4 text-forest underline">
-          <button onClick={() => setOpen('list')}>Fires</button>
-          <button onClick={() => setFinder((v) => !v)} aria-pressed={finder}>
+        <nav className="flex gap-4 font-medium text-forest">
+          <button className="hover:underline" onClick={() => setOpen('list')}>
+            Fires
+          </button>
+          <button className="hover:underline" onClick={() => setFinder((v) => !v)} aria-pressed={finder}>
             Firefinder
           </button>
-          <button onClick={() => setOpen('help')}>Help</button>
+          <button className="hover:underline" onClick={() => setOpen('help')}>
+            Help
+          </button>
         </nav>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="relative min-h-0 flex-1">
-          <MapCanvas
-            camera={camera}
-            onCamera={setCamera}
-            fires={fires}
-            selected={selected}
-            onSelect={select}
-            estimate={model}
-            hours={hours}
-            cells={cells}
-            replay={mode === 'replay' ? replay : null}
-            dayIndex={dayIndex}
-            sightlines={
-              finder
-                ? towers.map((t, i) => ({ lat: t.latitude, lon: t.longitude, bearing: bearings[i] }))
-                : []
-            }
+      <aside className="sheet h-[42%] shrink-0 overflow-y-auto border-t md:absolute md:top-4 md:right-4 md:h-auto md:max-h-[calc(100dvh-11rem)] md:w-72">
+        {finder ? (
+          <Firefinder
+            towerIds={towerIds}
+            onTowers={setTowerIds}
+            bearings={bearings}
+            aim={aim}
+            onAim={setAim}
+            fix={fix}
+            onGoToFix={() => fix && setCamera((c) => ({ ...c, lat: fix.lat, lon: fix.lon }))}
           />
-          {failed[mode] && (
-            <p role="alert" className="absolute inset-x-4 top-4 border border-fire bg-paper p-3 text-sm">
-              {mode === 'live' ? 'Live fire data' : 'The Dixie Fire replay'} could not be loaded. Check your
-              connection and reload.
-            </p>
-          )}
-        </div>
-        <aside className="h-[45%] shrink-0 overflow-y-auto border-t border-rule md:h-auto md:w-80 md:border-t-0 md:border-l">
-          {finder ? (
-            <Firefinder
-              towerIds={towerIds}
-              onTowers={setTowerIds}
-              bearings={bearings}
-              aim={aim}
-              onAim={setAim}
-              fix={fix}
-              onGoToFix={() => fix && setCamera((c) => ({ ...c, lat: fix.lat, lon: fix.lon }))}
+        ) : (
+          selected && (
+            <Inspector
+              key={selected.id}
+              fire={selected}
+              replay={mode === 'replay' ? replay : null}
+              dayIndex={dayIndex}
+              estimate={model}
+              hours={hours}
+              onHours={setHours}
+              overrides={overrides}
+              onOverrides={setOverrides}
+              modelOpen={modelOpen}
+              onModelOpen={setModelOpen}
             />
-          ) : (
-            selected && (
-              <Inspector
-                key={selected.id}
-                fire={selected}
-                replay={mode === 'replay' ? replay : null}
-                estimate={model}
-                hours={hours}
-                onHours={setHours}
-                overrides={overrides}
-                onOverrides={setOverrides}
-              />
-            )
-          )}
-        </aside>
-      </main>
+          )
+        )}
+      </aside>
 
-      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule px-4 py-2 text-sm">
-        {mode === 'replay' && day && (
-          <>
-            <button className="w-16 bg-forest px-2 py-1 text-paper" onClick={togglePlay}>
-              {running ? 'Pause' : 'Play'}
-            </button>
-            <input
-              type="range"
-              aria-label="Day of the fire"
-              aria-valuetext={day.date}
-              className="min-w-40 flex-1"
-              min={0}
-              max={lastDay}
-              value={dayIndex}
-              onChange={(e) => {
-                setPlaying(false);
-                setDayIndex(Number(e.target.value));
-              }}
-            />
-            <time dateTime={day.date}>
-              {new Date(`${day.date}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })}
-            </time>
-          </>
+      <footer className="sheet border-t px-4 py-3 text-sm md:absolute md:inset-x-4 md:bottom-4">
+        {mode === 'replay' && replay && (
+          <Timeline
+            replay={replay}
+            dayIndex={dayIndex}
+            running={running}
+            onTogglePlay={togglePlay}
+            onDay={(i) => {
+              setPlaying(false);
+              setDayIndex(i);
+            }}
+          />
         )}
         {mode === 'live' && live && (
-          <p className="flex-1 text-faded">
-            Small squares are satellite heat detections: fires, but also gas flares and volcanoes.
+          <p>
+            <b>{live.fires.length} open US wildfires.</b> Updated {ageLabel(live.generatedUtc)}. Red squares are
+            satellite heat: fires, but also gas flares and volcanoes.
           </p>
         )}
         <form
+          className={commandOpen || message ? 'mt-2 flex items-center gap-3' : 'sr-only'}
           onSubmit={(e) => {
             e.preventDefault();
             run(command);
@@ -290,19 +296,33 @@ export default function App() {
           <input
             ref={commandRef}
             aria-label="Command"
-            placeholder=": command"
-            className="w-36 border-b border-rule bg-transparent py-1"
+            className="w-56 border-b border-rule bg-transparent py-1"
             value={command}
             onChange={(e) => setCommand(e.target.value)}
-            onFocus={() => setCommand(':')}
-            onBlur={() => setCommand('')}
+            onFocus={() => {
+              setCommandOpen(true);
+              setCommand(':');
+            }}
+            onBlur={() => {
+              setCommandOpen(false);
+              setCommand('');
+            }}
             onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
           />
+          <p role="status" className="text-fire">
+            {message}
+          </p>
         </form>
-        <p role="status" className="text-fire empty:hidden">
-          {message}
-        </p>
       </footer>
+
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none hidden text-xs font-medium md:absolute md:right-5 md:bottom-34 ${commandOpen || message ? '' : 'md:block'}`}
+        style={{ width: scale.px }}
+      >
+        <span>{scale.km} km</span>
+        <div className="h-1.5 border-x-2 border-b-2 border-ink" />
+      </div>
 
       {open === 'list' && (
         <FireList
@@ -340,11 +360,13 @@ export default function App() {
           </ul>
           <p>
             Solid marks are observations. Dashed lines are model estimates: red for fire spread, black for
-            smoke drift.
+            smoke drift. They appear when you open “Model estimate”.
           </p>
           <p className="mt-3 text-faded">
             Heat: NASA FIRMS (VIIRS). US fires and perimeters: National Interagency Fire Center. Weather:
-            Open-Meteo. Fuel and slope: LANDFIRE.
+            Open-Meteo. Fuel and slope: LANDFIRE. Terrain: Terrain Tiles on AWS (Mapzen, USGS and others).
+            Forest: tree cover in 2000, Hansen/UMD/Google/USGS/NASA through Global Forest Watch. Coastlines:
+            Natural Earth. Towns: GeoNames.
           </p>
         </Dialog>
       )}
