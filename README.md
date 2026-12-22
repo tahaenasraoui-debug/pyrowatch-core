@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/tahaenasraoui-debug/pyrowatch-core/actions/workflows/ci.yml/badge.svg)](https://github.com/tahaenasraoui-debug/pyrowatch-core/actions/workflows/ci.yml)
 
+**[Open the live demo](https://tahaenasraoui-debug.github.io/pyrowatch-core/)**
+
 A digital fire lookout. Replay the 2021 Dixie Fire day by day from satellite detections, or see which
 US wildfires are open now. Everything on the map is real data, and it runs in the browser with no
 backend and no API key.
@@ -25,6 +27,18 @@ satellite heat detection and on how fuel, wind and slope turn a small ignition i
 
 Outside the US only unnamed heat detections are shown. They include gas flares and volcanoes.
 
+## The Firefinder
+
+![Two sightlines crossing on the Dixie Fire](docs/assets/firefinder.jpg)
+
+Lookouts used the Osborne Firefinder to take a bearing on smoke. Two bearings from two peaks give a position.
+Here you turn the sight at one of six real lookouts around the Dixie Fire, and the app shows where the lines
+cross, how far that is from the hottest satellite detection, and how much a half-degree error would matter.
+
+It opens on Mount Harkness, a 1930s lookout in Lassen Volcanic National Park that
+[burned down in the fire](https://www.nps.gov/places/mount-harkness-fire-lookout.htm). The satellite data shows
+heat there from 5 August 2021.
+
 ## Data
 
 | What | Source |
@@ -37,6 +51,7 @@ Outside the US only unnamed heat detections are shown. They include gas flares a
 | Forest | Hansen/UMD/Google/USGS/NASA, through [Global Forest Watch](https://www.globalforestwatch.org/) |
 | Coastlines, borders, lakes | [Natural Earth](https://www.naturalearthdata.com/) |
 | Towns | [GeoNames](https://www.geonames.org/) |
+| Lookout positions | [firelookout.org](https://firelookout.org/lookouts/us/ca/ca-st/), checked against the terrain |
 
 `refresh-data.yml` runs every 3 hours and publishes `live.json` to the `data` branch. The app reads that
 file and shows its age. If it is unavailable, the app uses the older copy in `public/data`.
@@ -66,7 +81,8 @@ so it reads far too low on Dixie's biggest days. **Do not use it for safety deci
 ## Keys
 
 `j` / `k` step through days or fires, `space` plays the replay, `/` searches, and `:` starts a command.
-`:help` lists the commands.
+`:help` lists the commands. In the Firefinder, the arrow keys turn the sight by a tenth of a degree, or by five
+degrees with `shift`.
 
 ## Run it
 

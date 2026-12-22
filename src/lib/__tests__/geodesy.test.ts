@@ -4,8 +4,6 @@ import {
   computeTriangulation,
   destinationCoordinate,
   formatBearingDms,
-  formatBearingMils,
-  formatBearingQuadrant,
   formatCoordinatesHemisphere,
   formatLatitudeHemisphere,
   formatLongitudeHemisphere,
@@ -24,22 +22,12 @@ describe('Geodesy & Bearing Formatters', () => {
     expect(bearing).toBeCloseTo(62.5, 2);
   });
 
-  it('formats DMS, quadrant, and military mils bearings including wraparound and minute carry', () => {
+  it('formats bearings including wraparound and minute carry', () => {
     expect(formatBearingDms(0)).toBe(`000° 00'`);
     expect(formatBearingDms(142.5)).toBe(`142° 30'`);
     expect(formatBearingDms(-90)).toBe(`270° 00'`);
     expect(formatBearingDms(-450)).toBe(`270° 00'`);
     expect(formatBearingDms(89.999)).toBe(`090° 00'`);
-
-    expect(formatBearingQuadrant(45)).toBe(`N 045° 00' E`);
-    expect(formatBearingQuadrant(135)).toBe(`S 045° 00' E`);
-    expect(formatBearingQuadrant(225)).toBe(`S 045° 00' W`);
-    expect(formatBearingQuadrant(315)).toBe(`N 045° 00' W`);
-
-    expect(formatBearingMils(0)).toBe(0);
-    expect(formatBearingMils(90)).toBe(1600);
-    expect(formatBearingMils(180)).toBe(3200);
-    expect(formatBearingMils(270)).toBe(4800);
   });
 });
 
@@ -57,32 +45,32 @@ describe('Hemisphere Formatting & Cross-Bearing Triangulation (N/S/E/W)', () => 
   const hemisphereCases = [
     {
       label: 'NW Hemisphere (California)',
-      t1: { latitude: 37.9235, longitude: -122.5965, elevationFt: 2571 },
-      t2: { latitude: 36.7328, longitude: -118.8617, elevationFt: 8502 },
+      t1: { latitude: 37.9235, longitude: -122.5965 },
+      t2: { latitude: 39.59355, longitude: -120.64693 },
       target: { lat: 39.82, lon: -121.44 },
       expectedLatHemi: 'N',
       expectedLonHemi: 'W'
     },
     {
       label: 'NE Hemisphere (Mediterranean / Greece)',
-      t1: { latitude: 38.0, longitude: 22.0, elevationFt: 4200 },
-      t2: { latitude: 37.5, longitude: 24.5, elevationFt: 3100 },
+      t1: { latitude: 38.0, longitude: 22.0 },
+      t2: { latitude: 37.5, longitude: 24.5 },
       target: { lat: 38.8, lon: 23.3 },
       expectedLatHemi: 'N',
       expectedLonHemi: 'E'
     },
     {
       label: 'SE Hemisphere (SE Australia)',
-      t1: { latitude: -34.0, longitude: 148.5, elevationFt: 3600 },
-      t2: { latitude: -35.5, longitude: 150.2, elevationFt: 2800 },
+      t1: { latitude: -34.0, longitude: 148.5 },
+      t2: { latitude: -35.5, longitude: 150.2 },
       target: { lat: -33.7, lon: 150.3 },
       expectedLatHemi: 'S',
       expectedLonHemi: 'E'
     },
     {
       label: 'SW Hemisphere (Amazonia)',
-      t1: { latitude: -10.0, longitude: -57.0, elevationFt: 1200 },
-      t2: { latitude: -11.5, longitude: -55.0, elevationFt: 1500 },
+      t1: { latitude: -10.0, longitude: -57.0 },
+      t2: { latitude: -11.5, longitude: -55.0 },
       target: { lat: -9.5, lon: -55.8 },
       expectedLatHemi: 'S',
       expectedLonHemi: 'W'
@@ -106,8 +94,6 @@ describe('Hemisphere Formatting & Cross-Bearing Triangulation (N/S/E/W)', () => 
         haversineDistanceKm(c.t2.latitude, c.t2.longitude, c.target.lat, c.target.lon),
         1
       );
-      expect(fix!.errorRadiusKm).toBeGreaterThanOrEqual(0.4);
-      expect(fix!.elevationEstFt).toBe(Math.round((c.t1.elevationFt + c.t2.elevationFt) / 2));
 
       const formatted = formatCoordinatesHemisphere(fix!.lat, fix!.lon, 3);
       expect(formatted).not.toContain('-');
@@ -116,9 +102,28 @@ describe('Hemisphere Formatting & Cross-Bearing Triangulation (N/S/E/W)', () => 
     });
   }
 
+  it('reports how far half a degree moves the crossing', () => {
+    const south = { latitude: 40, longitude: -121 };
+    const west = destinationCoordinate(40, -121, 315, 20 * Math.SQRT2);
+    const t2 = { latitude: west.lat, longitude: west.lon };
+    // Lines cross at a right angle 20 km from each lookout: each error moves it 20 km * tan(0.5 deg).
+    const fix = computeTriangulation(south, 0, t2, 90)!;
+    expect(fix.distFromAkm).toBeCloseTo(20, 0);
+    expect(fix.halfDegreeErrorKm).toBeGreaterThan(0.24);
+    expect(fix.halfDegreeErrorKm).toBeLessThan(0.26);
+  });
+
+  it('gives no crossing beyond sight, and no error figure when lines are nearly parallel', () => {
+    const a = { latitude: 40, longitude: -121 };
+    const b = { latitude: 40, longitude: -120.8 };
+    expect(computeTriangulation(a, 0, b, 359.9)).toBeNull();
+    expect(computeTriangulation(a, 0, b, 354)!.halfDegreeErrorKm).toBeGreaterThan(10);
+    expect(computeTriangulation(a, 0, b, 355.5)?.halfDegreeErrorKm).toBeNull();
+  });
+
   it('returns null for coincident stations or diverging sightlines', () => {
-    const t1 = { latitude: 37.9235, longitude: -122.5965, elevationFt: 2571 };
-    const t2 = { latitude: 36.7328, longitude: -118.8617, elevationFt: 8502 };
+    const t1 = { latitude: 37.9235, longitude: -122.5965 };
+    const t2 = { latitude: 36.7328, longitude: -118.8617 };
 
     expect(computeTriangulation(t1, 45, t1, 135)).toBeNull();
     expect(computeTriangulation(t1, 270, t2, 90)).toBeNull();

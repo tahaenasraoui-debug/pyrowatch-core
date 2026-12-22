@@ -88,18 +88,6 @@ export function formatBearingDms(bearingDeg: number): string {
   return `${deg.toString().padStart(3, '0')}° ${min.toString().padStart(2, '0')}'`;
 }
 
-export function formatBearingQuadrant(bearingDeg: number): string {
-  const b = normalizeDegrees(bearingDeg);
-  if (b >= 0 && b < 90) return `N ${formatBearingDms(b)} E`;
-  if (b >= 90 && b < 180) return `S ${formatBearingDms(180 - b)} E`;
-  if (b >= 180 && b < 270) return `S ${formatBearingDms(b - 180)} W`;
-  return `N ${formatBearingDms(360 - b)} W`;
-}
-
-export function formatBearingMils(bearingDeg: number): number {
-  return Math.round(normalizeDegrees(bearingDeg) * (6400 / 360));
-}
-
 /**
  * Formats latitude with N/S hemisphere indicator (no negative sign).
  */
@@ -131,12 +119,12 @@ export function formatCoordinatesHemisphere(
  * Spherical cross-bearing intersection from two lookout stations.
  * Returns null if stations are coincident or sightlines are parallel/diverging.
  */
-export function computeTriangulation(
-  t1: { latitude: number; longitude: number; elevationFt: number },
+function crossing(
+  t1: { latitude: number; longitude: number },
   b1Deg: number,
-  t2: { latitude: number; longitude: number; elevationFt: number },
+  t2: { latitude: number; longitude: number },
   b2Deg: number
-): TriangulationSolution | null {
+): Omit<TriangulationSolution, 'halfDegreeErrorKm'> | null {
   const phi1 = (t1.latitude * Math.PI) / 180;
   const lambda1 = (t1.longitude * Math.PI) / 180;
   const theta1 = (b1Deg * Math.PI) / 180;
@@ -229,8 +217,30 @@ export function computeTriangulation(
     lat,
     lon,
     distFromAkm: distA,
-    distFromBkm: distB,
-    errorRadiusKm: Math.max(0.4, Number((distA * 0.015 + distB * 0.015).toFixed(2))),
-    elevationEstFt: Math.round((t1.elevationFt + t2.elevationFt) / 2)
+    distFromBkm: distB
   };
+}
+
+/** Beyond this, a lookout could not see the smoke and the crossing means nothing. */
+const MAX_SIGHT_KM = 250;
+
+/** Where two sightlines cross, and how far that point moves if each reading is half a degree off. */
+export function computeTriangulation(
+  t1: { latitude: number; longitude: number },
+  b1Deg: number,
+  t2: { latitude: number; longitude: number },
+  b2Deg: number
+): TriangulationSolution | null {
+  const fix = crossing(t1, b1Deg, t2, b2Deg);
+  if (!fix || Math.max(fix.distFromAkm, fix.distFromBkm) > MAX_SIGHT_KM) return null;
+  let error: number | null = 0;
+  for (const [e1, e2] of [[0.5, 0.5], [0.5, -0.5], [-0.5, 0.5], [-0.5, -0.5]]) {
+    const moved = crossing(t1, b1Deg + e1, t2, b2Deg + e2);
+    if (!moved || Math.max(moved.distFromAkm, moved.distFromBkm) > MAX_SIGHT_KM) {
+      error = null;
+      break;
+    }
+    error = Math.max(error, haversineDistanceKm(fix.lat, fix.lon, moved.lat, moved.lon));
+  }
+  return { ...fix, halfDegreeErrorKm: error };
 }
