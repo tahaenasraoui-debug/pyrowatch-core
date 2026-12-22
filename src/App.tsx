@@ -3,14 +3,15 @@ import { Dialog, FireList, ImportDialog } from './components/Dialogs';
 import { Firefinder } from './components/Firefinder';
 import { Inspector } from './components/Inspector';
 import { MapCanvas } from './components/MapCanvas';
+import { Sheet } from './components/Sheet';
 import { Timeline } from './components/Timeline';
-import { HISTORIC_LOOKOUT_TOWERS } from './lib/constants';
+import { LOOKOUTS } from './lib/constants';
 import { ageLabel, loadBasemap, loadLive, loadReplay, replayFire } from './lib/data';
 import { firesToCsv, firesToGeoJson } from './lib/exchange';
 import { estimate } from './lib/fireModel';
 import { computeAzimuthBearing, computeTriangulation } from './lib/geodesy';
 import { fit, scaleBar, type Camera } from './lib/projection';
-import type { Basemap, Fire, HeatCell, LiveData, Overrides, Replay } from './lib/types';
+import type { Basemap, Fire, HeatCell, LiveData, LookoutTower, Overrides, Replay } from './lib/types';
 
 type Mode = 'replay' | 'live';
 type Open = 'list' | 'import' | 'help' | null;
@@ -19,12 +20,14 @@ const VIEWS = {
   replay: { west: -121.72, east: -120.18, south: 39.8, north: 40.82 },
   live: { west: -125, east: -67, south: 24.5, north: 49.5 }
 };
+/** Height of the header and timeline on a phone. The panel covers half of what is left. */
+const PHONE_BARS_PX = 185;
 /** Shows the whole area in the part of the map that no panel covers. */
 const viewOf = (mode: Mode): Camera => {
   const { innerWidth: w, innerHeight: h } = window;
   return w >= 768
     ? fit(VIEWS[mode], w, h, { left: 24, right: 336, top: 84, bottom: 150 })
-    : fit(VIEWS[mode], w, h * 0.45, { left: 8, right: 8, top: 8, bottom: 8 });
+    : fit(VIEWS[mode], w, h - PHONE_BARS_PX, { left: 8, right: 8, top: 8, bottom: (h - PHONE_BARS_PX) / 2 + 8 });
 };
 const DAY_MS = 450;
 const NO_FIRES: Fire[] = [];
@@ -67,8 +70,8 @@ export default function App() {
   const [open, setOpen] = useState<Open>(null);
   const [modelOpen, setModelOpen] = useState(false);
   const [finder, setFinder] = useState(false);
-  const [towerIds, setTowerIds] = useState<[string, string]>(['TWR-SIERRA-BUTTES', 'TWR-TAMALPAIS']);
-  const [aim, setAim] = useState<number | null>(null);
+  const [towerIds, setTowerIds] = useState<[string, string]>(['harkness', 'dyer']);
+  const [aims, setAims] = useState<[number | null, number | null]>([null, null]); // null: on the fire
   const [command, setCommand] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -122,21 +125,24 @@ export default function App() {
     setPlaying(false);
     setOverrides({});
     setCamera(viewOf(next));
+    if (next === 'live') setFinder(false);
   }, []);
+  /** The lookouts stand around the Dixie Fire, so the Firefinder always works on the replay. */
+  const toggleFinder = () => {
+    if (!finder && mode === 'live') switchMode('replay');
+    setFinder(!finder);
+  };
   const togglePlay = useCallback(() => {
     if (mode !== 'replay') return;
     if (!running && dayIndex >= lastDay) setDayIndex(0);
     setPlaying(!running);
   }, [mode, running, dayIndex, lastDay]);
 
-  const towers = towerIds.map((id) => HISTORIC_LOOKOUT_TOWERS.find((t) => t.id === id)!);
-  const bearingTo = (i: number) =>
-    selected ? computeAzimuthBearing(towers[i].latitude, towers[i].longitude, selected.lat, selected.lon) : 0;
-  const bearings: [number, number] = [aim ?? bearingTo(0), bearingTo(1)];
-  const fix =
-    finder && towerIds[0] !== towerIds[1]
-      ? computeTriangulation(towers[0], bearings[0], towers[1], bearings[1])
-      : null;
+  const towers = towerIds.map((id) => LOOKOUTS.find((t) => t.id === id)!) as [LookoutTower, LookoutTower];
+  const bearingOf = (i: 0 | 1) =>
+    aims[i] ?? (selected ? computeAzimuthBearing(towers[i].latitude, towers[i].longitude, selected.lat, selected.lon) : 0);
+  const bearings: [number, number] = [bearingOf(0), bearingOf(1)];
+  const fix = finder ? computeTriangulation(towers[0], bearings[0], towers[1], bearings[1]) : null;
 
   const run = (raw: string) => {
     const c = raw.trim().replace(/^:/, '').toLowerCase();
@@ -144,7 +150,7 @@ export default function App() {
     if (c === 'dixie') switchMode('replay');
     else if (c === 'live') switchMode('live');
     else if (c === 'fires') setOpen('list');
-    else if (c === 'firefinder') setFinder((v) => !v);
+    else if (c === 'firefinder') toggleFinder();
     else if (c === 'import') setOpen('import');
     else if (c === 'help' || c === 'h') setOpen('help');
     else if (c === 'w' || c === 'w csv') save('pyrowatch-fires.csv', 'text/csv', firesToCsv(fires));
@@ -207,6 +213,7 @@ export default function App() {
           sightlines={
             finder ? towers.map((t, i) => ({ lat: t.latitude, lon: t.longitude, bearing: bearings[i] })) : []
           }
+          fix={fix}
         />
         {failed[mode] && (
           <p role="alert" className="sheet absolute inset-x-4 top-4 border-fire p-3 text-sm md:top-24 md:right-auto md:w-96">
@@ -214,6 +221,45 @@ export default function App() {
             connection and reload.
           </p>
         )}
+        <Sheet key={finder ? 'finder' : 'fire'} start={finder ? 'full' : 'half'} wide={finder}>
+          {finder && selected && replay ? (
+            <Firefinder
+              towers={towers}
+              onTowers={(ids) => {
+                setTowerIds(ids);
+                setAims([null, null]);
+              }}
+              bearings={bearings}
+              aimed={aims[0] === null && aims[1] === null}
+              onAim={(i, deg) => {
+                const turned = (deg + 360) % 360;
+                setAims(i === 0 ? [turned, aims[1]] : [aims[0], turned]);
+              }}
+              onAimAtFire={() => setAims([null, null])}
+              fix={fix}
+              target={selected}
+              replay={replay}
+              dayIndex={dayIndex}
+              basemap={basemap}
+            />
+          ) : (
+            selected && (
+              <Inspector
+                key={selected.id}
+                fire={selected}
+                replay={mode === 'replay' ? replay : null}
+                dayIndex={dayIndex}
+                estimate={model}
+                hours={hours}
+                onHours={setHours}
+                overrides={overrides}
+                onOverrides={setOverrides}
+                modelOpen={modelOpen}
+                onModelOpen={setModelOpen}
+              />
+            )
+          )}
+        </Sheet>
       </div>
 
       <header className="sheet order-first flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2 text-sm md:absolute md:top-4 md:left-4">
@@ -226,7 +272,7 @@ export default function App() {
           <button className="hover:underline" onClick={() => setOpen('list')}>
             Fires
           </button>
-          <button className="hover:underline" onClick={() => setFinder((v) => !v)} aria-pressed={finder}>
+          <button className="hover:underline" onClick={toggleFinder} aria-pressed={finder}>
             Firefinder
           </button>
           <button className="hover:underline" onClick={() => setOpen('help')}>
@@ -235,35 +281,6 @@ export default function App() {
         </nav>
       </header>
 
-      <aside className="sheet h-[42%] shrink-0 overflow-y-auto border-t md:absolute md:top-4 md:right-4 md:h-auto md:max-h-[calc(100dvh-11rem)] md:w-72">
-        {finder ? (
-          <Firefinder
-            towerIds={towerIds}
-            onTowers={setTowerIds}
-            bearings={bearings}
-            aim={aim}
-            onAim={setAim}
-            fix={fix}
-            onGoToFix={() => fix && setCamera((c) => ({ ...c, lat: fix.lat, lon: fix.lon }))}
-          />
-        ) : (
-          selected && (
-            <Inspector
-              key={selected.id}
-              fire={selected}
-              replay={mode === 'replay' ? replay : null}
-              dayIndex={dayIndex}
-              estimate={model}
-              hours={hours}
-              onHours={setHours}
-              overrides={overrides}
-              onOverrides={setOverrides}
-              modelOpen={modelOpen}
-              onModelOpen={setModelOpen}
-            />
-          )
-        )}
-      </aside>
 
       <footer className="sheet border-t px-4 py-3 text-sm md:absolute md:inset-x-4 md:bottom-4">
         {mode === 'replay' && replay && (
@@ -366,7 +383,7 @@ export default function App() {
             Heat: NASA FIRMS (VIIRS). US fires and perimeters: National Interagency Fire Center. Weather:
             Open-Meteo. Fuel and slope: LANDFIRE. Terrain: Terrain Tiles on AWS (Mapzen, USGS and others).
             Forest: tree cover in 2000, Hansen/UMD/Google/USGS/NASA through Global Forest Watch. Coastlines:
-            Natural Earth. Towns: GeoNames.
+            Natural Earth. Towns: GeoNames. Lookouts: firelookout.org.
           </p>
         </Dialog>
       )}

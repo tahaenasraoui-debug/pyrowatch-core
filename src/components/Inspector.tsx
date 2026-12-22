@@ -70,7 +70,7 @@ export function Inspector(props: Props) {
   const { fire, replay, estimate: e, hours, onHours, overrides, onOverrides } = props;
   const changed = Object.keys(overrides).length > 0;
   return (
-    <div className="space-y-4 p-4 text-sm">
+    <div className="space-y-4 p-4 pt-1 text-sm md:pt-4">
       <header>
         <h2 className="text-2xl leading-tight">{replay ? longDate(replay.days[props.dayIndex].date) : fire.name}</h2>
         <p className="mt-1 text-faded">

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { HISTORIC_LOOKOUT_TOWERS } from '../lib/constants';
+import { LOOKOUTS } from '../lib/constants';
 import { growth, type Estimate } from '../lib/fireModel';
 import { destinationCoordinate } from '../lib/geodesy';
 import { MAX_ZOOM, MIN_ZOOM, projector, wrapLon, type Camera } from '../lib/projection';
@@ -19,6 +19,7 @@ interface Props {
   replay: Replay | null;
   dayIndex: number;
   sightlines: Array<{ lat: number; lon: number; bearing: number }>;
+  fix: { lat: number; lon: number } | null; // where the sightlines cross
 }
 
 const C = {
@@ -239,6 +240,21 @@ function draw(canvas: HTMLCanvasElement, p: Props, terrain: TerrainTiles) {
   }
 
   drawFiresAndLabels(ctx, p, zoom, to, visible);
+
+  if (p.fix) {
+    const [x, y] = to(p.fix.lat, p.fix.lon);
+    for (const [color, width] of [[C.paper, 6], [C.forest, 2.5]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y);
+      ctx.lineTo(x, y - 11);
+      ctx.lineTo(x + 11, y);
+      ctx.lineTo(x, y + 11);
+      ctx.closePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
 }
 
 type To = (lat: number, lon: number) => [number, number];
@@ -383,7 +399,8 @@ function drawFiresAndLabels(
   }
 
   if (zoom > 5) {
-    for (const t of HISTORIC_LOOKOUT_TOWERS) {
+    const today = p.replay?.days[p.dayIndex].date;
+    for (const t of LOOKOUTS) {
       const [x, y] = to(t.latitude, t.longitude);
       if (!visible(x, y)) continue;
       ctx.beginPath();
@@ -394,9 +411,10 @@ function drawFiresAndLabels(
       ctx.strokeStyle = C.paper;
       ctx.lineWidth = 3;
       ctx.stroke();
-      ctx.fillStyle = C.forest;
+      const burned = t.burned && today && today >= t.burned;
+      ctx.fillStyle = burned ? C.scar : C.forest;
       ctx.fill();
-      if (zoom > 6.5) label(t.name, x + 11, y + 4, `600 12px ${LABEL_FONT}`, C.forest);
+      if (zoom > 6.5) label(t.name, x + 11, y + 4, `600 12px ${LABEL_FONT}`, burned ? C.scar : C.forest);
     }
   }
 
