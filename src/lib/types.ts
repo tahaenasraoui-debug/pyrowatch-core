@@ -1,12 +1,10 @@
 export interface LookoutTower {
   id: string;
   name: string;
-  region: string;
   latitude: number;
   longitude: number;
   elevationFt: number;
-  established: number;
-  status: 'ACTIVE_STAFFED' | 'HISTORIC_PRESERVED' | 'AUTOMATED_OPTICAL';
+  burned?: string; // date the Dixie Fire reached it
 }
 
 export interface TriangulationSolution {
@@ -14,8 +12,7 @@ export interface TriangulationSolution {
   lon: number;
   distFromAkm: number;
   distFromBkm: number;
-  errorRadiusKm: number;
-  elevationEstFt: number;
+  halfDegreeErrorKm: number | null; // how far the crossing moves; null if the lines are nearly parallel
 }
 
 export interface Weather {
