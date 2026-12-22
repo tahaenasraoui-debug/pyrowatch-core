@@ -18,7 +18,9 @@ satellite heat detection and on how fuel, wind and slope turn a small ignition i
 
 - **Solid marks are observations.** Orange-red squares are satellite heat detections. Circles are named US
   wildfires, filled when a satellite saw heat there in the last 24 hours.
-- **Dashed lines are model estimates**: red for fire spread, black for smoke drift.
+- **Dashed lines are model estimates**: red for fire spread, black for smoke drift. They appear when you open
+  "Model estimate".
+- **Green is forest**: at least 30% tree cover in 2000, so the replay shows what stood before the fire.
 - **Missing data stays missing.** If a source did not report something, the app says so.
 
 Outside the US only unnamed heat detections are shown. They include gas flares and volcanoes.
@@ -31,6 +33,10 @@ Outside the US only unnamed heat detections are shown. They include gas flares a
 | US incidents and perimeters | National Interagency Fire Center (WFIGS) |
 | Fuel and slope | [LANDFIRE](https://landfire.gov/) |
 | Weather | [Open-Meteo](https://open-meteo.com/) |
+| Terrain | [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen, USGS and others) |
+| Forest | Hansen/UMD/Google/USGS/NASA, through [Global Forest Watch](https://www.globalforestwatch.org/) |
+| Coastlines, borders, lakes | [Natural Earth](https://www.naturalearthdata.com/) |
+| Towns | [GeoNames](https://www.geonames.org/) |
 
 `refresh-data.yml` runs every 3 hours and publishes `live.json` to the `data` branch. The app reads that
 file and shows its age. If it is unavailable, the app uses the older copy in `public/data`.
@@ -38,6 +44,12 @@ Live fires are those with at least 10 acres that are not fully contained or decl
 
 The Dixie replay is `public/data/dixie.json`, built once by `scripts/build-dixie.mjs`. Detections from the
 neighbouring Sugar Fire are removed.
+
+## The map
+
+There is no map library. The browser reads elevation tiles and draws the shading and contour lines itself.
+Zoomed in, lakes come from the same tiles: a water surface is stored as one exact height, so a large level
+area is a lake. Coastlines and borders are in `public/data/basemap.json`, built by `scripts/build-basemap.mjs`.
 
 ## The fire model
 

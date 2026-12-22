@@ -92,3 +92,13 @@ export interface Overrides {
   moisturePct?: number;
   slopeDeg?: number;
 }
+
+type Line = Array<[number, number]>; // [lon, lat]
+
+export interface Basemap {
+  land: Line[];
+  lakes: Line[];
+  states: Line[];
+  borders: Line[];
+  places: Array<[string, number, number, number]>; // [name, lat, lon, first zoom level shown]
+}
