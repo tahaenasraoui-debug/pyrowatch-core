@@ -89,9 +89,13 @@ degrees with `shift`.
 Needs Node.js 20.19 or newer.
 
 ```bash
+git clone https://github.com/tahaenasraoui-debug/pyrowatch-core.git
+cd pyrowatch-core
 npm install
 npm run dev
 ```
+
+Before sending a change, run the checks:
 
 ```bash
 npm run lint && npm test && npm run build
@@ -99,6 +103,10 @@ npm run lint && npm test && npm run build
 
 The data scripts need Node.js 22: `node scripts/fetch-live.mjs` refreshes the shipped copy of the live data.
 
+## Contributing
+
+Bug reports and focused pull requests are welcome. Please open an issue before a larger change.
+
 ## License
 
-MIT
+[MIT](LICENSE)
